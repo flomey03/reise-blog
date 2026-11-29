@@ -91,47 +91,25 @@ const { motif, palette } = getCoverStyle(seed);
 </div>
 
 <style>
-	/* Light values first, so browsers without light-dark() still get a cover. */
+	/* Colours live in the theme tokens; this component only picks a palette. */
 	.post__cover--palette-0 {
-		--cover-from: #a7b68b;
-		--cover-to: #ecdcb9;
+		--cover-from: var(--cover-0-from);
+		--cover-to: var(--cover-0-to);
 	}
 
 	.post__cover--palette-1 {
-		--cover-from: #d6ab8b;
-		--cover-to: #f0e2c6;
+		--cover-from: var(--cover-1-from);
+		--cover-to: var(--cover-1-to);
 	}
 
 	.post__cover--palette-2 {
-		--cover-from: #9dad82;
-		--cover-to: #f2ebd8;
+		--cover-from: var(--cover-2-from);
+		--cover-to: var(--cover-2-to);
 	}
 
 	.post__cover--palette-3 {
-		--cover-from: #e0cba6;
-		--cover-to: #b6c398;
-	}
-
-	@supports (color: light-dark(#000, #fff)) {
-		.post__cover--palette-0 {
-			--cover-from: light-dark(#a7b68b, #3c4a2f);
-			--cover-to: light-dark(#ecdcb9, #232a1e);
-		}
-
-		.post__cover--palette-1 {
-			--cover-from: light-dark(#d6ab8b, #4b382b);
-			--cover-to: light-dark(#f0e2c6, #2a2620);
-		}
-
-		.post__cover--palette-2 {
-			--cover-from: light-dark(#9dad82, #37422b);
-			--cover-to: light-dark(#f2ebd8, #20271b);
-		}
-
-		.post__cover--palette-3 {
-			--cover-from: light-dark(#e0cba6, #45402d);
-			--cover-to: light-dark(#b6c398, #2e3725);
-		}
+		--cover-from: var(--cover-3-from);
+		--cover-to: var(--cover-3-to);
 	}
 
 	.post__cover {
@@ -148,29 +126,9 @@ const { motif, palette } = getCoverStyle(seed);
 		inset: 0;
 		background: radial-gradient(
 			circle at 28% 18%,
-			rgb(255 255 255 / 0.3),
+			var(--cover-glow),
 			transparent 62%
 		);
-	}
-
-	@supports (color: light-dark(#000, #fff)) {
-		:global(:root.dark) .post__cover::after {
-			background: radial-gradient(
-				circle at 28% 18%,
-				rgb(255 255 255 / 0.07),
-				transparent 62%
-			);
-		}
-
-		@media (prefers-color-scheme: dark) {
-			:global(:root:not(.light)) .post__cover::after {
-				background: radial-gradient(
-					circle at 28% 18%,
-					rgb(255 255 255 / 0.07),
-					transparent 62%
-				);
-			}
-		}
 	}
 
 	.post__cover-art {

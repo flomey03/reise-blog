@@ -34,6 +34,17 @@
 	--color-brand-hover: light-dark(#465231, #d8e4ba);
 	--color-on-brand: light-dark(#fffdf4, #1a1e16);
 
+	/* Deterministic fallback covers for posts without a featured image. */
+	--cover-0-from: light-dark(#a7b68b, #3c4a2f);
+	--cover-0-to: light-dark(#ecdcb9, #232a1e);
+	--cover-1-from: light-dark(#d6ab8b, #4b382b);
+	--cover-1-to: light-dark(#f0e2c6, #2a2620);
+	--cover-2-from: light-dark(#9dad82, #37422b);
+	--cover-2-to: light-dark(#f2ebd8, #20271b);
+	--cover-3-from: light-dark(#e0cba6, #45402d);
+	--cover-3-to: light-dark(#b6c398, #2e3725);
+	--cover-glow: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.07));
+
 	/*
 	 * Several wide, low-opacity glows rather than one flat tint: moss at the
 	 * top left, clay at the top right, sand low left and a second green low
@@ -108,5 +119,14 @@
 		--color-brand: #5b6a3f;
 		--color-brand-hover: #465231;
 		--color-on-brand: #fffdf4;
+		--cover-0-from: #a7b68b;
+		--cover-0-to: #ecdcb9;
+		--cover-1-from: #d6ab8b;
+		--cover-1-to: #f0e2c6;
+		--cover-2-from: #9dad82;
+		--cover-2-to: #f2ebd8;
+		--cover-3-from: #e0cba6;
+		--cover-3-to: #b6c398;
+		--cover-glow: rgb(255 255 255 / 0.3);
 	}
 }

@@ -13,3 +13,4 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm verify
+      - run: docker build -t reise-blog:ci .

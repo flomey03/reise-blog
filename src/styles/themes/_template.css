@@ -58,6 +58,17 @@
 	--shadow-card-hover:
 		0 0 0 1px var(--color-ring), 0 2px 4px var(--color-shadow),
 		0 16px 32px -12px var(--color-shadow-strong);
+
+	/* Fallback covers for posts without a featured image (4 palettes). */
+	--cover-0-from: light-dark(#a7b68b, #3c4a2f);
+	--cover-0-to: light-dark(#ecdcb9, #232a1e);
+	--cover-1-from: light-dark(#d6ab8b, #4b382b);
+	--cover-1-to: light-dark(#f0e2c6, #2a2620);
+	--cover-2-from: light-dark(#9dad82, #37422b);
+	--cover-2-to: light-dark(#f2ebd8, #20271b);
+	--cover-3-from: light-dark(#e0cba6, #45402d);
+	--cover-3-to: light-dark(#b6c398, #2e3725);
+	--cover-glow: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.07));
 	*/
 }
 

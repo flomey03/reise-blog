@@ -41,6 +41,21 @@
 		--color-on-brand: light-dark(#ffffff, #0a0a0a);
 		--color-brand-ring: color-mix(in srgb, var(--color-brand) 15%, transparent);
 
+		/*
+		 * Fallback covers for posts without a featured image. Themes override
+		 * the four palettes with their own colours; these defaults keep the
+		 * covers working for any theme that leaves them out.
+		 */
+		--cover-0-from: var(--color-brand);
+		--cover-0-to: var(--color-fill);
+		--cover-1-from: var(--color-fill-strong);
+		--cover-1-to: var(--color-surface);
+		--cover-2-from: var(--color-brand-hover);
+		--cover-2-to: var(--color-fill);
+		--cover-3-from: var(--color-text-secondary);
+		--cover-3-to: var(--color-surface);
+		--cover-glow: light-dark(rgb(255 255 255 / 0.3), rgb(255 255 255 / 0.07));
+
 		/* EmDash search theming */
 		--emdash-search-bg: var(--color-surface);
 		--emdash-search-text: var(--color-text);
