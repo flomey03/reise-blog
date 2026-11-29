@@ -8,11 +8,4 @@ allowBuilds:
 fetchTimeout: 300000
 fetchRetries: 5
 
-# Supply-chain hardening: cooldown on brand-new releases (EmDash exempt)
-# and no non-registry transitive sources. (No trustPolicy: no-downgrade --
-# it trips on upstream provenance regressions we don't control.)
-minimumReleaseAge: 1440
-minimumReleaseAgeExclude:
-  - emdash
-  - "@emdash-cms/*"
 blockExoticSubdeps: true
