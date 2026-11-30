@@ -6,7 +6,7 @@ ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 
 # pnpm is pinned in package.json (packageManager)
-RUN corepack enable
+RUN npm install -g pnpm
 
 WORKDIR /app
 
