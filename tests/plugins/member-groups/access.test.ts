@@ -10,8 +10,10 @@ import {
 	ALL_MEMBERS_GROUP,
 	canRead,
 	filterReadable,
+	isReadableByGroups,
 	parseGroups,
 	sharesGroup,
+	viewerFromLocals,
 } from "../../../src/plugins/member-groups/access";
 
 interface Term {
@@ -57,6 +59,50 @@ describe("sharesGroup", () => {
 		expect(sharesGroup(["a"], ["a", "b"])).toBe(true);
 		expect(sharesGroup(["a"], ["b"])).toBe(false);
 		expect(sharesGroup([], [])).toBe(false);
+	});
+});
+
+describe("viewerFromLocals", () => {
+	it("reads the role and groups from the signed-in user", () => {
+		expect(viewerFromLocals(locals(10, ["team"]))).toEqual({
+			role: 10,
+			groups: ["team"],
+		});
+	});
+
+	it("falls back to an anonymous viewer", () => {
+		expect(viewerFromLocals(locals(undefined))).toEqual({ role: 0, groups: [] });
+	});
+});
+
+describe("isReadableByGroups", () => {
+	const anonymous = { role: 0, groups: [] };
+	const member = { role: 10, groups: ["team"] };
+	const admin = { role: 50, groups: [] };
+
+	it("keeps entries without group terms public", () => {
+		expect(isReadableByGroups([], anonymous)).toBe(true);
+	});
+
+	it("opens the all-members term only to signed-in members", () => {
+		expect(isReadableByGroups([ALL_MEMBERS_GROUP], member)).toBe(true);
+		expect(isReadableByGroups([ALL_MEMBERS_GROUP], anonymous)).toBe(false);
+	});
+
+	it("compares the visitor's groups with the entry's groups", () => {
+		expect(isReadableByGroups(["team"], member)).toBe(true);
+		expect(isReadableByGroups(["crew"], member)).toBe(false);
+		expect(isReadableByGroups(["team"], { role: 10, groups: [] })).toBe(false);
+	});
+
+	it("ignores group terms for admins", () => {
+		expect(isReadableByGroups(["secret"], admin)).toBe(true);
+	});
+
+	it("does not treat a matching group as access for signed-out visitors", () => {
+		expect(isReadableByGroups(["team"], { role: 0, groups: ["team"] })).toBe(
+			false,
+		);
 	});
 });
 
