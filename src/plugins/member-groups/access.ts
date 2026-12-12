@@ -1,5 +1,5 @@
 import { getEntryTerms, getTermsForEntries } from "emdash";
-import { isAdmin, isMember } from "./roles";
+import { isAdmin, isAdminRole, isMemberRole } from "./roles";
 
 /**
  * Post access, driven by a member-group taxonomy.
@@ -9,6 +9,23 @@ import { isAdmin, isMember } from "./roles";
  * the overlap of the post's terms and the visitor's assigned groups.
  */
 export const ALL_MEMBERS_GROUP = "all";
+export const MEMBER_GROUP_TAXONOMY = "member-group";
+
+/** Everything needed to answer "may this visitor read that entry?". */
+export interface Viewer {
+	role: number;
+	groups: string[];
+}
+
+export const ANONYMOUS: Viewer = { role: 0, groups: [] };
+
+/** Adapt Astro's request locals to the viewer used by the access policy. */
+export function viewerFromLocals(locals: App.Locals): Viewer {
+	return {
+		role: locals.user?.role ?? 0,
+		groups: parseGroups(locals.user?.data?.groups),
+	};
+}
 
 interface TermLike {
 	slug: string;
@@ -49,9 +66,18 @@ export function sharesGroup(mine: string[], theirs: string[]): boolean {
 	return mine.some((group) => theirs.includes(group));
 }
 
-/** The groups assigned to the signed-in visitor. */
-function viewerGroups(locals: App.Locals): string[] {
-	return parseGroups(locals.user?.data?.groups);
+/**
+ * The one access rule. Posts, pages, and media all defer to it.
+ *
+ * No groups means public. Admins read everything. Members additionally read
+ * the `all` term and entries that share one of their groups.
+ */
+export function isReadableByGroups(groups: string[], viewer: Viewer): boolean {
+	if (groups.length === 0) return true;
+	if (isAdminRole(viewer.role)) return true;
+	if (!isMemberRole(viewer.role)) return false;
+	if (groups.includes(ALL_MEMBERS_GROUP)) return true;
+	return sharesGroup(viewer.groups, groups);
 }
 
 async function entryGroups(
@@ -74,11 +100,7 @@ export async function canRead(
 	collection = "posts",
 ): Promise<boolean> {
 	const groups = await entryGroups(entry, taxonomy, collection);
-	if (groups.length === 0) return true;
-	if (isAdmin(locals)) return true;
-	if (!isMember(locals)) return false;
-	if (groups.includes(ALL_MEMBERS_GROUP)) return true;
-	return sharesGroup(viewerGroups(locals), groups);
+	return isReadableByGroups(groups, viewerFromLocals(locals));
 }
 
 /** Filter a list of entries using one batched term query. */
@@ -94,13 +116,9 @@ export async function filterReadable<T extends ReadableEntry>(
 		entries.map((entry) => entry.data.id),
 		taxonomy,
 	);
-	const member = isMember(locals);
-	const mine = viewerGroups(locals);
+	const viewer = viewerFromLocals(locals);
 	return entries.filter((entry) => {
 		const groups = (termsByEntry.get(entry.data.id) ?? []).map((t) => t.slug);
-		if (groups.length === 0) return true;
-		if (!member) return false;
-		if (groups.includes(ALL_MEMBERS_GROUP)) return true;
-		return sharesGroup(mine, groups);
+		return isReadableByGroups(groups, viewer);
 	});
 }
