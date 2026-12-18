@@ -37,3 +37,23 @@ export function mediaStorageKey(pathname: string): string | null {
 export function imageMediaStorageKey(href: string | null | undefined): string | null {
 	return matchInternalMediaKey(href);
 }
+
+/**
+ * Either media route, reduced to one key for the shared access decision.
+ * `null` means "not a media request"; a file route with a broken key still has
+ * to be reported as a media request so the middleware can answer 404.
+ */
+export type MediaRequest =
+	| { kind: "file"; storageKey: string | null }
+	| { kind: "image"; storageKey: string };
+
+export function findMediaRequest(url: URL): MediaRequest | null {
+	if (url.pathname === IMAGE_ENDPOINT_PATH) {
+		const storageKey = imageMediaStorageKey(url.searchParams.get("href"));
+		return storageKey ? { kind: "image", storageKey } : null;
+	}
+	if (url.pathname.startsWith(MEDIA_FILE_PREFIX)) {
+		return { kind: "file", storageKey: mediaStorageKey(url.pathname) };
+	}
+	return null;
+}

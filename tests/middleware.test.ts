@@ -131,4 +131,19 @@ describe("media gate", () => {
 		expect(response.status).toBe(404);
 		expect(next).not.toHaveBeenCalled();
 	});
+
+	it("answers 404 for a broken file key without loading a viewer", async () => {
+		mocks([], [[]]);
+		const next = okNext();
+		const context = makeContext(
+			"http://localhost/_emdash/api/media/file/%E0%A4%A",
+			{ id: "member" },
+		);
+
+		const response = await handler(context, next);
+
+		expect(response.status).toBe(404);
+		expect(next).not.toHaveBeenCalled();
+		expect(findViewerByUserId).not.toHaveBeenCalled();
+	});
 });

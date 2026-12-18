@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	findMediaRequest,
 	imageMediaStorageKey,
 	mediaStorageKey,
 } from "../../../src/plugins/member-groups/media-url";
@@ -52,5 +53,31 @@ describe("imageMediaStorageKey", () => {
 	it("ignores hrefs outside the media file route", () => {
 		expect(imageMediaStorageKey("/images/logo.png")).toBeNull();
 		expect(imageMediaStorageKey(null)).toBeNull();
+	});
+});
+
+describe("findMediaRequest", () => {
+	it("recognises the file route", () => {
+		expect(
+			findMediaRequest(new URL("http://localhost/_emdash/api/media/file/photo.jpg")),
+		).toEqual({ kind: "file", storageKey: "photo.jpg" });
+	});
+
+	it("recognises the image endpoint", () => {
+		expect(
+			findMediaRequest(
+				new URL("http://localhost/_image?href=/_emdash/api/media/file/photo.jpg&w=200"),
+			),
+		).toEqual({ kind: "image", storageKey: "photo.jpg" });
+	});
+
+	it("ignores image requests for non-media sources", () => {
+		expect(findMediaRequest(new URL("http://localhost/_image?href=/images/logo.png"))).toBeNull();
+	});
+
+	it("keeps a broken file key as a media request so it can be answered 404", () => {
+		expect(
+			findMediaRequest(new URL("http://localhost/_emdash/api/media/file/%E0%A4%A")),
+		).toEqual({ kind: "file", storageKey: null });
 	});
 });

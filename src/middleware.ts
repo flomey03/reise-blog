@@ -3,10 +3,8 @@ import { ANONYMOUS, type Viewer } from "./plugins/member-groups/access";
 import { authorizeMedia } from "./plugins/member-groups/media-access";
 import { createMediaAccess } from "./plugins/member-groups/media-store";
 import {
-	IMAGE_ENDPOINT_PATH,
 	MEDIA_FILE_PREFIX,
-	imageMediaStorageKey,
-	mediaStorageKey,
+	findMediaRequest,
 } from "./plugins/member-groups/media-url";
 import { findViewerByUserId } from "./plugins/member-groups/members";
 import { ADMIN_PANEL_MIN_ROLE } from "./plugins/member-groups/roles";
@@ -119,55 +117,33 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const sessionUser = await context.session?.get("user");
 	const signedIn = Boolean(sessionUser);
 
-	// The image endpoint reads media bytes straight from storage using `href`;
-	// it never makes a request to the file route gated below. Apply the same
-	// policy to its source, including private cache headers for restricted files.
-	if (pathname === IMAGE_ENDPOINT_PATH) {
-		const storageKey = imageMediaStorageKey(context.url.searchParams.get("href"));
-		if (storageKey) {
-			const viewer = await loadViewer(sessionUser);
-			const decision = await authorizeMedia(
-				storageKey,
-				viewer,
-				createMediaAccess(),
-			);
-			if (decision === "denied") return notFound();
+	// Both media routes share one decision: the file route serves storage
+	// directly, and the image endpoint reads the same file via `href` without
+	// passing through the file route.
+	const mediaRequest = findMediaRequest(context.url);
+	if (mediaRequest) {
+		if (!mediaRequest.storageKey) return notFound();
 
-			// Keep the existing login gate for image requests without a session.
-			if (!signedIn) {
-				const target = `${pathname}${context.url.search}`;
-				return context.redirect(`/login?next=${encodeURIComponent(target)}`);
-			}
+		const viewer = await loadViewer(sessionUser);
+		const decision = await authorizeMedia(
+			mediaRequest.storageKey,
+			viewer,
+			createMediaAccess(),
+		);
+		if (decision === "denied") return notFound();
 
-			const response = await next();
-			return decision === "restricted"
-				? privateMediaResponse(response)
-				: response;
+		// /_image is outside /_emdash, so the login gate below would miss it.
+		if (mediaRequest.kind === "image" && !signedIn) {
+			const target = `${pathname}${context.url.search}`;
+			return context.redirect(`/login?next=${encodeURIComponent(target)}`);
 		}
+
+		const response = await next();
+		return decision === "restricted" ? privateMediaResponse(response) : response;
 	}
 
 	// /_emdash/* keeps EmDash's own behaviour (login, setup, API).
 	if (pathname.startsWith(CMS_PREFIX)) {
-		if (pathname.startsWith(MEDIA_FILE_PREFIX)) {
-			// Media inherits the access of the entries that use it. Unknown or
-			// forbidden files look missing, so their existence is not revealed.
-			const storageKey = mediaStorageKey(pathname);
-			if (!storageKey) return notFound();
-
-			const viewer = await loadViewer(sessionUser);
-			const decision = await authorizeMedia(
-				storageKey,
-				viewer,
-				createMediaAccess(),
-			);
-			if (decision === "denied") return notFound();
-
-			const response = await next();
-			return decision === "restricted"
-				? privateMediaResponse(response)
-				: response;
-		}
-
 		if (pathname.startsWith(API_PREFIX) && signedIn && !isReaderApi(pathname)) {
 			// Our middleware runs before EmDash's auth middleware, so locals.user
 			// isn't populated yet. Read the role from the same users table EmDash
