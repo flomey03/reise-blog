@@ -1,21 +1,32 @@
 import { defineMiddleware } from "astro:middleware";
-import { withEmDashRuntime } from "emdash/middleware";
+import { ANONYMOUS, type Viewer } from "./plugins/member-groups/access";
+import { authorizeMedia } from "./plugins/member-groups/media-access";
+import { createMediaAccess } from "./plugins/member-groups/media-store";
+import {
+	MEDIA_FILE_PREFIX,
+	findMediaRequest,
+} from "./plugins/member-groups/media-url";
+import { findViewerByUserId } from "./plugins/member-groups/members";
 import { ADMIN_PANEL_MIN_ROLE } from "./plugins/member-groups/roles";
 
 /**
- * Two rules, applied before EmDash renders anything:
+ * Three rules, applied before EmDash renders anything:
  *
  * 1. Readers never see the CMS shell or its API. EmDash guards the API by
  *    permission, but `content:read` already applies to Subscribers — which in
  *    this members-only site would expose every published post, including ones
  *    restricted to another member group. So the CMS API is closed to anyone
- *    below Contributor, apart from the two public bits the site itself uses.
+ *    below Contributor, apart from the reader paths the site itself uses.
  * 2. The site is a members area. Anonymous visitors are sent to the login page,
  *    which doubles as the "you are not signed in" landing page and remembers
  *    where they wanted to go. Only the two detail routes are reachable: they
  *    fetch the entry first and apply the audience rule themselves (canRead),
  *    so an entry with no member-group is public. Everything else — archives,
  *    search, feeds, admin — stays closed here.
+ * 3. Uploaded files inherit the audience of the entries that use them, so a
+ *    featured image cannot bypass the member-group rule of its post. This
+ *    covers both the file route and EmDash's image endpoint, which reads the
+ *    same files from storage without going through that route.
  */
 
 const ADMIN_PREFIX = "/_emdash/admin";
@@ -24,13 +35,10 @@ const API_PREFIX = "/_emdash/api/";
 
 /**
  * CMS API paths readers still need: avatars/featured images and commenting.
- * Both are already public in EmDash's own auth middleware, so letting them
- * through here does not widen access.
+ * EmDash serves both without a session. Media is gated below by the content it
+ * is used in; comments keep EmDash's own public behaviour.
  */
-const READER_API_PREFIXES = [
-	"/_emdash/api/media/file/",
-	"/_emdash/api/comments/",
-];
+const READER_API_PREFIXES = [MEDIA_FILE_PREFIX, "/_emdash/api/comments/"];
 
 /** Reachable without a session: signing in, plus static and machine routes. */
 const PUBLIC_PATHS = new Set([
@@ -72,10 +80,67 @@ function forbidden(): Response {
 	);
 }
 
+function notFound(): Response {
+	return new Response("Not found", {
+		status: 404,
+		headers: {
+			"Content-Type": "text/plain; charset=utf-8",
+			"Cache-Control": "no-store",
+		},
+	});
+}
+
+/**
+ * Restricted media may stay in the viewer's browser cache (including 304
+ * revalidation) but must not be stored by shared caches.
+ */
+function privateMediaResponse(response: Response): Response {
+	const headers = new Headers(response.headers);
+	headers.set("Cache-Control", "private, max-age=0, must-revalidate");
+	headers.append("Vary", "Cookie");
+	return new Response(response.body, {
+		status: response.status,
+		statusText: response.statusText,
+		headers,
+	});
+}
+
+async function loadViewer(
+	sessionUser: { id: string } | null | undefined,
+): Promise<Viewer> {
+	if (!sessionUser) return ANONYMOUS;
+	return (await findViewerByUserId(sessionUser.id)) ?? ANONYMOUS;
+}
+
 export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;
 	const sessionUser = await context.session?.get("user");
 	const signedIn = Boolean(sessionUser);
+
+	// Both media routes share one decision: the file route serves storage
+	// directly, and the image endpoint reads the same file via `href` without
+	// passing through the file route.
+	const mediaRequest = findMediaRequest(context.url);
+	if (mediaRequest) {
+		if (!mediaRequest.storageKey) return notFound();
+
+		const viewer = await loadViewer(sessionUser);
+		const decision = await authorizeMedia(
+			mediaRequest.storageKey,
+			viewer,
+			createMediaAccess(),
+		);
+		if (decision === "denied") return notFound();
+
+		// /_image is outside /_emdash, so the login gate below would miss it.
+		if (mediaRequest.kind === "image" && !signedIn) {
+			const target = `${pathname}${context.url.search}`;
+			return context.redirect(`/login?next=${encodeURIComponent(target)}`);
+		}
+
+		const response = await next();
+		return decision === "restricted" ? privateMediaResponse(response) : response;
+	}
 
 	// /_emdash/* keeps EmDash's own behaviour (login, setup, API).
 	if (pathname.startsWith(CMS_PREFIX)) {
@@ -83,14 +148,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			// Our middleware runs before EmDash's auth middleware, so locals.user
 			// isn't populated yet. Read the role from the same users table EmDash
 			// uses, keyed by the id stored in the session.
-			const user = await withEmDashRuntime(({ db }) =>
-				db
-					.selectFrom("users")
-					.select("role")
-					.where("id", "=", sessionUser!.id)
-					.executeTakeFirst(),
-			);
-			if ((user?.role ?? 0) < ADMIN_PANEL_MIN_ROLE) return forbidden();
+			const viewer = await loadViewer(sessionUser);
+			if (viewer.role < ADMIN_PANEL_MIN_ROLE) return forbidden();
 		}
 
 		const response = await next();
