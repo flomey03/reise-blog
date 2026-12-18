@@ -25,9 +25,6 @@ if (!page) {
 	return Astro.rewrite("/404");
 }
 
-// Pages carry an audience as `member-group` terms (now also enabled for this
-// collection); no term = public. This runs on the server before any HTML is
-// sent, so a restricted page never reaches a visitor who may not read it.
 if (!(await canRead(Astro.locals, page, "member-group", "pages"))) {
 	if (!isMember(Astro.locals)) {
 		return Astro.redirect(`/login?next=${encodeURIComponent(Astro.url.pathname)}`);

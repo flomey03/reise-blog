@@ -18,19 +18,10 @@ export default defineConfig({
 	adapter: node({
 		mode: "standalone",
 	}),
-	// UI language comes from the browser (Astro.preferredLocale), never from the
-	// URL — that would duplicate the German content under /de and /en. The
-	// locale list is derived from the dictionaries, so adding a translation is
-	// a single new file plus one entry in src/i18n/index.ts.
 	i18n: {
 		defaultLocale: DEFAULT_LOCALE,
 		locales: Object.keys(dictionaries),
 	},
-	// Sessions live on the data volume in the container, so restarts don't log
-	// everyone out. The cookie is a session cookie by default; readers can opt
-	// into 30 days with the checkbox on the sign-in confirmation page. No `ttl`:
-	// Astro does not slide that expiry on activity, and the server-side session
-	// should outlive the cookie rather than the other way round.
 	session: {
 		driver: sessionDrivers.fsLite({ base: `${dataDir}/sessions` }),
 	},
