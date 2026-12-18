@@ -16,8 +16,8 @@ function access(groupsForUsages: string[][] | null): MediaAccess {
 }
 
 describe("decideMediaAccess", () => {
-	it("keeps unused media public", () => {
-		expect(decideMediaAccess([], anonymous)).toBe("public");
+	it("denies media with no known content usage", () => {
+		expect(decideMediaAccess([], anonymous)).toBe("denied");
 	});
 
 	it("makes media public when one using entry is public", () => {
@@ -49,8 +49,8 @@ describe("authorizeMedia", () => {
 		expect(await authorizeMedia("missing", anonymous, source)).toBe("denied");
 	});
 
-	it("keeps media without usages public", async () => {
-		expect(await authorizeMedia("logo", anonymous, access([]))).toBe("public");
+	it("denies media without usages", async () => {
+		expect(await authorizeMedia("unused", anonymous, access([]))).toBe("denied");
 	});
 
 	it("loads groups for the key and applies the policy", async () => {

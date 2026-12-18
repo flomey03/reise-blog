@@ -88,13 +88,14 @@ function notFound(): Response {
 	});
 }
 
-/** Media that is allowed only for some viewers must never be shared by caches. */
+/**
+ * Restricted media may stay in the viewer's browser cache (including 304
+ * revalidation) but must not be stored by shared caches.
+ */
 function privateMediaResponse(response: Response): Response {
 	const headers = new Headers(response.headers);
-	headers.set("Cache-Control", "private, no-store");
+	headers.set("Cache-Control", "private, max-age=0, must-revalidate");
 	headers.append("Vary", "Cookie");
-	headers.delete("ETag");
-	headers.delete("Last-Modified");
 	return new Response(response.body, {
 		status: response.status,
 		statusText: response.statusText,
