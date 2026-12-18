@@ -3,6 +3,54 @@ import { withEmDashRuntime } from "emdash/middleware";
 import { MEMBER_GROUP_TAXONOMY } from "./access";
 import type { MediaAccess } from "./media-access";
 
+const PUBLIC_SETTING_OPTIONS = ["site:logo", "site:favicon", "site:seo"] as const;
+
+interface OptionRow {
+	name: string;
+	value: string;
+}
+
+interface MediaReference {
+	mediaId: string;
+}
+
+function isMediaReference(value: unknown): value is MediaReference {
+	return (
+		value !== null &&
+		typeof value === "object" &&
+		!Array.isArray(value) &&
+		typeof (value as { mediaId?: unknown }).mediaId === "string"
+	);
+}
+
+/**
+ * Media rendered outside content entries: site logo, favicon, default OG image,
+ * and byline avatars. They are public because the pages showing them are.
+ */
+export function publicMediaIds(
+	options: readonly OptionRow[],
+	bylineAvatarIds: readonly (string | null)[],
+): Set<string> {
+	const ids = new Set<string>();
+	for (const row of options) {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(row.value);
+		} catch {
+			continue;
+		}
+		if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+		const value = parsed as Record<string, unknown>;
+		const reference =
+			row.name === "site:seo" ? value.defaultOgImage : value;
+		if (isMediaReference(reference)) ids.add(reference.mediaId);
+	}
+	for (const id of bylineAvatarIds) {
+		if (id) ids.add(id);
+	}
+	return ids;
+}
+
 /** Loads member-group slugs for every published content entry using a file. */
 export function createMediaAccess(): MediaAccess {
 	return {
@@ -14,6 +62,29 @@ export function createMediaAccess(): MediaAccess {
 					.where("storage_key", "=", storageKey)
 					.executeTakeFirst();
 				if (!media) return null;
+
+				// These files are shown on public pages even though the media usage
+				// index only tracks content entries. Treat them as a public usage.
+				const [optionRows, bylineRows] = await Promise.all([
+					db
+						.selectFrom("options")
+						.select(["name", "value"])
+						.where("name", "in", [...PUBLIC_SETTING_OPTIONS])
+						.execute(),
+					db
+						.selectFrom("_emdash_bylines")
+						.select("avatar_media_id")
+						.where("avatar_media_id", "=", media.id)
+						.execute(),
+				]);
+				if (
+					publicMediaIds(
+						optionRows,
+						bylineRows.map((row) => row.avatar_media_id),
+					).has(media.id)
+				) {
+					return [[]];
+				}
 
 				const rows = await db
 					.selectFrom("_emdash_media_usage as usage")

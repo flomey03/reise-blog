@@ -3,7 +3,9 @@ import { ANONYMOUS, type Viewer } from "./plugins/member-groups/access";
 import { authorizeMedia } from "./plugins/member-groups/media-access";
 import { createMediaAccess } from "./plugins/member-groups/media-store";
 import {
+	IMAGE_ENDPOINT_PATH,
 	MEDIA_FILE_PREFIX,
+	imageMediaStorageKey,
 	mediaStorageKey,
 } from "./plugins/member-groups/media-url";
 import { findViewerByUserId } from "./plugins/member-groups/members";
@@ -24,7 +26,9 @@ import { ADMIN_PANEL_MIN_ROLE } from "./plugins/member-groups/roles";
  *    so an entry with no member-group is public. Everything else — archives,
  *    search, feeds, admin — stays closed here.
  * 3. Uploaded files inherit the audience of the entries that use them, so a
- *    featured image cannot bypass the member-group rule of its post.
+ *    featured image cannot bypass the member-group rule of its post. This
+ *    covers both the file route and EmDash's image endpoint, which reads the
+ *    same files from storage without going through that route.
  */
 
 const ADMIN_PREFIX = "/_emdash/admin";
@@ -114,6 +118,33 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;
 	const sessionUser = await context.session?.get("user");
 	const signedIn = Boolean(sessionUser);
+
+	// The image endpoint reads media bytes straight from storage using `href`;
+	// it never makes a request to the file route gated below. Apply the same
+	// policy to its source, including private cache headers for restricted files.
+	if (pathname === IMAGE_ENDPOINT_PATH) {
+		const storageKey = imageMediaStorageKey(context.url.searchParams.get("href"));
+		if (storageKey) {
+			const viewer = await loadViewer(sessionUser);
+			const decision = await authorizeMedia(
+				storageKey,
+				viewer,
+				createMediaAccess(),
+			);
+			if (decision === "denied") return notFound();
+
+			// Keep the existing login gate for image requests without a session.
+			if (!signedIn) {
+				const target = `${pathname}${context.url.search}`;
+				return context.redirect(`/login?next=${encodeURIComponent(target)}`);
+			}
+
+			const response = await next();
+			return decision === "restricted"
+				? privateMediaResponse(response)
+				: response;
+		}
+	}
 
 	// /_emdash/* keeps EmDash's own behaviour (login, setup, API).
 	if (pathname.startsWith(CMS_PREFIX)) {
