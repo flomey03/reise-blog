@@ -1,7 +1,7 @@
 import { defineMiddleware } from "astro:middleware";
 import { ANONYMOUS, type Viewer } from "./plugins/member-groups/access";
 import { authorizeMedia } from "./plugins/member-groups/media-access";
-import { createMediaAccessDeps } from "./plugins/member-groups/media-store";
+import { createMediaAccess } from "./plugins/member-groups/media-store";
 import {
 	MEDIA_FILE_PREFIX,
 	mediaStorageKey,
@@ -126,7 +126,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			const decision = await authorizeMedia(
 				storageKey,
 				viewer,
-				createMediaAccessDeps(),
+				createMediaAccess(),
 			);
 			if (decision === "denied") return notFound();
 

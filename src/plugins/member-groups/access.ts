@@ -1,5 +1,5 @@
 import { getEntryTerms, getTermsForEntries } from "emdash";
-import { isAdmin, isAdminRole, isMemberRole } from "./roles";
+import { isAdminRole, isMemberRole } from "./roles";
 
 /**
  * Post access, driven by a member-group taxonomy.
@@ -68,16 +68,14 @@ export function sharesGroup(mine: string[], theirs: string[]): boolean {
 
 /**
  * The one access rule. Posts, pages, and media all defer to it.
- *
- * No groups means public. Admins read everything. Members additionally read
- * the `all` term and entries that share one of their groups.
  */
 export function isReadableByGroups(groups: string[], viewer: Viewer): boolean {
-	if (groups.length === 0) return true;
-	if (isAdminRole(viewer.role)) return true;
-	if (!isMemberRole(viewer.role)) return false;
-	if (groups.includes(ALL_MEMBERS_GROUP)) return true;
-	return sharesGroup(viewer.groups, groups);
+	return (
+		groups.length === 0 ||
+		isAdminRole(viewer.role) ||
+		(isMemberRole(viewer.role) &&
+			(groups.includes(ALL_MEMBERS_GROUP) || sharesGroup(viewer.groups, groups)))
+	);
 }
 
 async function entryGroups(
@@ -110,7 +108,7 @@ export async function filterReadable<T extends ReadableEntry>(
 	taxonomy: string,
 	collection = "posts",
 ): Promise<T[]> {
-	if (entries.length === 0 || isAdmin(locals)) return entries;
+	if (entries.length === 0 || isAdminRole(locals.user?.role ?? 0)) return entries;
 	const termsByEntry = await getTermsForEntries(
 		collection,
 		entries.map((entry) => entry.data.id),
