@@ -28,7 +28,7 @@ const { t } = getI18n(Astro.preferredLocale);
 	<section class="band section">
 		<div class="frame">
 			<div class="auth">
-				<div class="auth-card">
+				<div class="auth-card" transition:name="member-auth-card">
 					{
 						user ? (
 							<>

@@ -57,6 +57,9 @@ export const de = {
 		latestPosts: "Neueste Beiträge",
 		viewAll: "Alle Beiträge",
 		viewAllHidden: " ansehen",
+		loginPromptTitle: "Mehr Geschichten für dich",
+		loginPromptLead:
+			"Einige Beiträge sind nur für angemeldete Leser sichtbar. Melde dich an, um alles zu lesen.",
 	},
 	postsIndex: {
 		title: "Alle Beiträge",

@@ -1,11 +1,13 @@
 import { isReadableByGroups, type Viewer } from "./access";
+import { ADMIN_PANEL_MIN_ROLE } from "./roles";
 
 /**
  * Media inherits access from the published content entries that use it.
  *
  * A file is public only when some using entry is public. If it is used only in
  * restricted entries, the viewer must be able to read one of them. Unknown or
- * unused media is denied.
+ * unused media is denied for readers. Editors/admins manage media, so they are
+ * handled by the caller (decideAccess) before this usage check.
  */
 export type MediaDecision = "public" | "restricted" | "denied";
 
@@ -18,6 +20,8 @@ export function decideMediaAccess(
 	groupsForUsages: string[][] | null,
 	viewer: Viewer,
 ): MediaDecision {
+	// Defensive: callers should already allow editors/admins.
+	if (viewer.role >= ADMIN_PANEL_MIN_ROLE) return "public";
 	if (!groupsForUsages || groupsForUsages.length === 0) return "denied";
 
 	let restricted = false;
@@ -28,12 +32,4 @@ export function decideMediaAccess(
 	}
 
 	return restricted ? "restricted" : "denied";
-}
-
-export async function authorizeMedia(
-	storageKey: string,
-	viewer: Viewer,
-	access: MediaAccess,
-): Promise<MediaDecision> {
-	return decideMediaAccess(await access.groupsForUsages(storageKey), viewer);
 }
