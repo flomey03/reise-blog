@@ -27,6 +27,12 @@ describe("decideAccess", () => {
 		).resolves.toEqual({ kind: "allow" });
 	});
 
+	it("returns not-found for anonymous restricted media (file route)", async () => {
+		await expect(
+			decide("http://localhost/_emdash/api/media/file/secret.jpg", ANON, [["family"]], false),
+		).resolves.toEqual({ kind: "not-found" });
+	});
+
 	it("allows anonymous access to public media (image endpoint)", async () => {
 		await expect(
 			decide("http://localhost/_image?href=/_emdash/api/media/file/public.jpg&w=200", ANON, [[]], false),
@@ -95,7 +101,9 @@ describe("decideAccess", () => {
 		await expect(decide("http://localhost/posts", ANON, null, false)).resolves.toBeNull();
 		await expect(decide("http://localhost/posts/hello", ANON, null, false)).resolves.toBeNull();
 		await expect(decide("http://localhost/_emdash/admin", EDITOR, null)).resolves.toBeNull();
+		// Anonymous admin access falls through so EmDash can show its own login.
 		await expect(decide("http://localhost/_emdash/admin", ANON, null, false)).resolves.toBeNull();
+		await expect(decide("http://localhost/_emdash/api/auth/session", ANON, null, false)).resolves.toBeNull();
 	});
 
 	it("forbids signed-in non-editors from admin shell", async () => {

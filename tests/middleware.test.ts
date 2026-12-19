@@ -137,4 +137,20 @@ describe("middleware media gate", () => {
 		expect(next).not.toHaveBeenCalled();
 		expect(findViewerByUserId).not.toHaveBeenCalled();
 	});
+
+	it("lets anonymous users through to EmDash admin (EmDash shows its own login)", async () => {
+		mockViewer(0, [], []);
+		const next = vi.fn(async () => new Response("emdash login", { status: 200 }));
+		const response = await handler(makeContext("http://localhost/_emdash/admin"), next);
+		expect(response.status).toBe(200);
+		expect(next).toHaveBeenCalledTimes(1);
+	});
+
+	it("forbids signed-in non-editors from admin shell", async () => {
+		mockViewer(10, [], []);
+		const next = okNext();
+		const response = await handler(makeContext("http://localhost/_emdash/admin", { id: "member" }), next);
+		expect(response.status).toBe(403);
+		expect(next).not.toHaveBeenCalled();
+	});
 });
