@@ -43,7 +43,7 @@
 		height: 100%;
 	}
 
-	.post__image :global(img) {
+	.post__image img {
 		width: 100%;
 		max-width: none;
 		height: 100%;
@@ -52,11 +52,11 @@
 		transition: scale 500ms var(--ease-out);
 	}
 
-	.post:has(.post__link:hover, .post__media:hover) .post__image :global(img) {
+	.post:has(.post__link:hover, .post__media:hover) .post__image img {
 		scale: 1.03;
 	}
 
-	.post:has(.post__link:hover, .post__media:hover) :global(.post__cover) {
+	.post:has(.post__link:hover, .post__media:hover) .post__cover {
 		scale: 1.03;
 	}
 
@@ -220,11 +220,11 @@
 		color: var(--color-text);
 	}
 
-	.post--feature:has(.post__link:hover) .post__cta :global(svg) {
+	.post--feature:has(.post__link:hover) .post__cta svg {
 		translate: 2px 0;
 	}
 
-	.post--feature:has(.post__link:hover) .post__cta :global(svg:dir(rtl)) {
+	.post--feature:has(.post__link:hover) .post__cta svg:dir(rtl) {
 		translate: -2px 0;
 	}
 
