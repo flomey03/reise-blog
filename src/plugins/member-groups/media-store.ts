@@ -128,12 +128,14 @@ export function createMediaAccess(): MediaAccess {
 				// index), resolve usage from published content fields directly. This keeps
 				// public post images visible and still inherits member-group restrictions.
 				if (groups.length === 0) {
-					const featured = await db
+					const d = db as any;
+
+					const featured = (await d
 						.selectFrom("ec_posts")
 						.select("id")
 						.where("status", "=", "published")
 						.where("deleted_at", "is", null)
-						.where((eb) =>
+						.where((eb: any) =>
 							eb.or([
 								eb("featured_image", "like", `%"id":"${media.id}"%`),
 								eb("featured_image", "like", `%"storageKey":"${storageKey}"%`),
@@ -141,7 +143,7 @@ export function createMediaAccess(): MediaAccess {
 								eb("content", "like", `%"storageKey":"${storageKey}"%`),
 							]),
 						)
-						.execute();
+						.execute()) as Array<{ id: string }>;
 					if (featured.length > 0) {
 						const ids = featured.map((row) => row.id);
 						const termsByEntry = await getTermsForEntries("posts", ids, MEMBER_GROUP_TAXONOMY);
@@ -151,18 +153,18 @@ export function createMediaAccess(): MediaAccess {
 					}
 
 					// Pages can also embed images in portable text content.
-					const pages = await db
+					const pages = (await d
 						.selectFrom("ec_pages")
 						.select("id")
 						.where("status", "=", "published")
 						.where("deleted_at", "is", null)
-						.where((eb) =>
+						.where((eb: any) =>
 							eb.or([
 								eb("content", "like", `%"id":"${media.id}"%`),
 								eb("content", "like", `%"storageKey":"${storageKey}"%`),
 							]),
 						)
-						.execute();
+						.execute()) as Array<{ id: string }>;
 					if (pages.length > 0) {
 						const ids = pages.map((row) => row.id);
 						const termsByEntry = await getTermsForEntries("pages", ids, MEMBER_GROUP_TAXONOMY);
