@@ -7,6 +7,7 @@ import {
 } from "emdash";
 import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
+import LoginPromptCard from "../components/LoginPromptCard.astro";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import { filterReadable } from "../plugins/member-groups/access";
 
@@ -28,6 +29,7 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 // Only posts this visitor is allowed to read (member groups, see the plugin).
 const readablePosts = await filterReadable(Astro.locals, posts, "member-group");
+const signedIn = Boolean(Astro.locals.user);
 
 // Trim the lookahead post used to detect overflow
 const visiblePosts = readablePosts.slice(0, POSTS_PER_PAGE);
@@ -37,10 +39,13 @@ const hasMorePosts = readablePosts.length > POSTS_PER_PAGE;
 const featuredPost = visiblePosts.find((p) => p.data.featured_image);
 const featuredIndex = featuredPost ? visiblePosts.indexOf(featuredPost) : -1;
 
+// Show login prompt as the main/hero slot whenever the visitor is anonymous.
+const showLoginPrompt = !signedIn;
+
 // Get remaining posts (exclude featured if found, limit to 6 for grid)
-const gridPosts = visiblePosts
-	.filter((_, i) => i !== featuredIndex)
-	.slice(0, 6);
+const gridPosts = (
+	showLoginPrompt ? visiblePosts : visiblePosts.filter((_, i) => i !== featuredIndex)
+).slice(0, 6);
 
 // Single batched query for tags across the featured post + grid posts.
 // Avoids the N+1 pattern of calling getEntryTerms() per entry.
@@ -97,7 +102,13 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 			</section>
 		) : (
 			<>
-				{featuredPost && (
+				{showLoginPrompt ? (
+					<section class="band section">
+						<div class="frame">
+							<LoginPromptCard next={Astro.url.pathname} />
+						</div>
+					</section>
+				) : featuredPost && (
 					<section class="band section">
 						<div class="frame">
 							<PostCard

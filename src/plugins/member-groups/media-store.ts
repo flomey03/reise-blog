@@ -86,6 +86,9 @@ export function createMediaAccess(): MediaAccess {
 					return [[]];
 				}
 
+				const groups: string[][] = [];
+
+				// Preferred: indexed media usage (fast, exact).
 				const rows = await db
 					.selectFrom("_emdash_media_usage as usage")
 					.innerJoin("_emdash_media_usage_sources as source", (join) =>
@@ -110,7 +113,6 @@ export function createMediaAccess(): MediaAccess {
 					idsByCollection.set(row.collection_slug, ids);
 				}
 
-				const groups: string[][] = [];
 				for (const [collection, ids] of idsByCollection) {
 					const termsByEntry = await getTermsForEntries(
 						collection,
@@ -121,6 +123,55 @@ export function createMediaAccess(): MediaAccess {
 						groups.push((termsByEntry.get(id) ?? []).map((term) => term.slug));
 					}
 				}
+
+				// Fallback: if the usage index is not populated (e.g. fresh/dev DB or stale
+				// index), resolve usage from published content fields directly. This keeps
+				// public post images visible and still inherits member-group restrictions.
+				if (groups.length === 0) {
+					const featured = await db
+						.selectFrom("ec_posts")
+						.select("id")
+						.where("status", "=", "published")
+						.where("deleted_at", "is", null)
+						.where((eb) =>
+							eb.or([
+								eb("featured_image", "like", `%"id":"${media.id}"%`),
+								eb("featured_image", "like", `%"storageKey":"${storageKey}"%`),
+								eb("content", "like", `%"id":"${media.id}"%`),
+								eb("content", "like", `%"storageKey":"${storageKey}"%`),
+							]),
+						)
+						.execute();
+					if (featured.length > 0) {
+						const ids = featured.map((row) => row.id);
+						const termsByEntry = await getTermsForEntries("posts", ids, MEMBER_GROUP_TAXONOMY);
+						for (const id of ids) {
+							groups.push((termsByEntry.get(id) ?? []).map((term) => term.slug));
+						}
+					}
+
+					// Pages can also embed images in portable text content.
+					const pages = await db
+						.selectFrom("ec_pages")
+						.select("id")
+						.where("status", "=", "published")
+						.where("deleted_at", "is", null)
+						.where((eb) =>
+							eb.or([
+								eb("content", "like", `%"id":"${media.id}"%`),
+								eb("content", "like", `%"storageKey":"${storageKey}"%`),
+							]),
+						)
+						.execute();
+					if (pages.length > 0) {
+						const ids = pages.map((row) => row.id);
+						const termsByEntry = await getTermsForEntries("pages", ids, MEMBER_GROUP_TAXONOMY);
+						for (const id of ids) {
+							groups.push((termsByEntry.get(id) ?? []).map((term) => term.slug));
+						}
+					}
+				}
+
 				return groups;
 			});
 		},

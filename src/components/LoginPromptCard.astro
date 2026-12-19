@@ -1,0 +1,43 @@
+---
+import { getI18n } from "../i18n";
+import PostCover from "./PostCover.astro";
+import "../styles/post-card.css";
+
+interface Props {
+	/** Where to continue after signing in. */
+	next?: string;
+}
+
+const { next = "/" } = Astro.props;
+const { t } = getI18n(Astro.preferredLocale);
+const href = `/login?next=${encodeURIComponent(next)}`;
+---
+
+<article class="post post--feature post--login">
+	<a href={href} class="post__media" tabindex="-1" aria-hidden="true">
+		<PostCover seed="member-login" />
+	</a>
+	<div class="post__body">
+		<a href={href} class="post__link" aria-labelledby="login-prompt-title">
+			<span class="post__meta">
+				<span>{t.login.eyebrow}</span>
+			</span>
+			<h2 class="post__title" id="login-prompt-title">{t.home.loginPromptTitle}</h2>
+			<p class="post__excerpt">{t.home.loginPromptLead}</p>
+			<span class="post__cta arrow-link" aria-hidden="true">
+				{t.common.signIn}
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M5 12h14" />
+					<path d="m12 5 7 7-7 7" />
+				</svg>
+			</span>
+		</a>
+	</div>
+</article>
