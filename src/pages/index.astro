@@ -84,7 +84,7 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 	</header>
 
 	{
-		posts.length === 0 ? (
+		posts.length === 0 && !showLoginPrompt ? (
 			<section class="band section">
 				<div class="frame">
 					<div class="empty-state">
