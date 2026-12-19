@@ -27,8 +27,7 @@ function makeContext(url: string, user?: { id: string }) {
 		session: { get: vi.fn(async () => user) },
 		locals: {},
 		redirect: vi.fn(
-			(location: string) =>
-				new Response(null, { status: 302, headers: { Location: location } }),
+			(location: string) => new Response(null, { status: 302, headers: { Location: location } }),
 		),
 	};
 }
@@ -46,102 +45,94 @@ function okNext() {
 	);
 }
 
-function mocks(groups: string[], usages: string[][] | null) {
-	vi.mocked(findViewerByUserId).mockResolvedValue({ role: 10, groups });
+function mockViewer(role: number, groups: string[], usages: string[][] | null) {
+	vi.mocked(findViewerByUserId).mockResolvedValue({ role, groups } as any);
 	vi.mocked(createMediaAccess).mockReturnValue({
 		groupsForUsages: vi.fn().mockResolvedValue(usages),
-	});
+	} as any);
 }
 
-describe("media gate", () => {
-	it("denies the image endpoint for a viewer outside the media's groups", async () => {
-		mocks(["crew"], [["family"]]);
+describe("middleware media gate", () => {
+	it("denies image endpoint for a viewer outside the media groups", async () => {
+		mockViewer(10, ["crew"], [["family"]]);
 		const next = okNext();
-		const context = makeContext(
-			"http://localhost/_image?href=/_emdash/api/media/file/secret.jpg&w=800",
-			{ id: "member" },
+		const response = await handler(
+			makeContext("http://localhost/_image?href=/_emdash/api/media/file/secret.jpg&w=800", { id: "member" }),
+			next,
 		);
-
-		const response = await handler(context, next);
-
 		expect(response.status).toBe(404);
 		expect(response.headers.get("Cache-Control")).toBe("no-store");
 		expect(next).not.toHaveBeenCalled();
 	});
 
-	it("keeps restricted image responses private, including validators", async () => {
-		mocks(["family"], [["family"]]);
+	it("serves restricted media as private (no shared cache)", async () => {
+		mockViewer(10, ["family"], [["family"]]);
 		const next = okNext();
-		const context = makeContext(
-			"http://localhost/_image?href=/_emdash/api/media/file/secret.jpg&w=800",
-			{ id: "member" },
+		const response = await handler(
+			makeContext("http://localhost/_image?href=/_emdash/api/media/file/secret.jpg&w=800", { id: "member" }),
+			next,
 		);
-
-		const response = await handler(context, next);
-
 		expect(response.status).toBe(200);
-		expect(response.headers.get("Cache-Control")).toBe(
-			"private, max-age=0, must-revalidate",
-		);
+		expect(response.headers.get("Cache-Control")).toBe("private, max-age=0, must-revalidate");
 		expect(response.headers.get("Vary")).toBe("Cookie");
 		expect(response.headers.get("ETag")).toBe('"abc"');
 		expect(next).toHaveBeenCalledTimes(1);
 	});
 
-	it("keeps the login gate for anonymous image requests", async () => {
-		mocks([], [[]]);
-		const context = makeContext(
-			"http://localhost/_image?href=/_emdash/api/media/file/public.jpg&w=200",
+	it("allows anonymous image requests for public media (no login redirect)", async () => {
+		mockViewer(0, [], [[]]);
+		const next = okNext();
+		const response = await handler(
+			makeContext("http://localhost/_image?href=/_emdash/api/media/file/public.jpg&w=200"),
+			next,
 		);
-
-		const response = await handler(context, okNext());
-
-		expect(response.status).toBe(302);
-		expect(response.headers.get("Location")?.startsWith("/login?next=")).toBe(
-			true,
-		);
+		expect(response.status).toBe(200);
+		expect(next).toHaveBeenCalledTimes(1);
 	});
 
-	it("leaves image requests for non-media sources untouched", async () => {
-		mocks([], [[]]);
+	it("returns 404 (not login redirect) for anonymous restricted media", async () => {
+		mockViewer(0, [], [["family"]]);
 		const next = okNext();
-		const context = makeContext("http://localhost/_image?href=/images/logo.png", {
-			id: "member",
-		});
+		const response = await handler(
+			makeContext("http://localhost/_image?href=/_emdash/api/media/file/secret.jpg&w=200"),
+			next,
+		);
+		expect(response.status).toBe(404);
+		expect(next).not.toHaveBeenCalled();
+	});
 
-		const response = await handler(context, next);
+	it("allows editors/admins to read unreferenced media", async () => {
+		mockViewer(20, [], []);
+		const next = okNext();
+		const response = await handler(
+			makeContext("http://localhost/_image?href=/_emdash/api/media/file/draft.jpg&w=200", { id: "editor" }),
+			next,
+		);
+		expect(response.status).toBe(200);
+		expect(next).toHaveBeenCalledTimes(1);
+	});
 
+	it("leaves non-media image requests untouched", async () => {
+		mockViewer(10, [], [[]]);
+		const next = okNext();
+		const response = await handler(makeContext("http://localhost/_image?href=/images/logo.png", { id: "member" }), next);
 		expect(next).toHaveBeenCalledTimes(1);
 		expect(createMediaAccess).not.toHaveBeenCalled();
-		expect(response.headers.get("Cache-Control")).toBe(
-			"public, max-age=0, must-revalidate",
-		);
+		expect(response.headers.get("Cache-Control")).toBe("public, max-age=0, must-revalidate");
 	});
 
-	it("still gates the media file route itself", async () => {
-		mocks(["crew"], [["family"]]);
+	it("gates the media file route itself", async () => {
+		mockViewer(10, ["crew"], [["family"]]);
 		const next = okNext();
-		const context = makeContext(
-			"http://localhost/_emdash/api/media/file/secret.jpg",
-			{ id: "member" },
-		);
-
-		const response = await handler(context, next);
-
+		const response = await handler(makeContext("http://localhost/_emdash/api/media/file/secret.jpg", { id: "member" }), next);
 		expect(response.status).toBe(404);
 		expect(next).not.toHaveBeenCalled();
 	});
 
 	it("answers 404 for a broken file key without loading a viewer", async () => {
-		mocks([], [[]]);
+		mockViewer(10, [], [[]]);
 		const next = okNext();
-		const context = makeContext(
-			"http://localhost/_emdash/api/media/file/%E0%A4%A",
-			{ id: "member" },
-		);
-
-		const response = await handler(context, next);
-
+		const response = await handler(makeContext("http://localhost/_emdash/api/media/file/%E0%A4%A", { id: "member" }), next);
 		expect(response.status).toBe(404);
 		expect(next).not.toHaveBeenCalled();
 		expect(findViewerByUserId).not.toHaveBeenCalled();
