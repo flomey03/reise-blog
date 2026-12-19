@@ -9,6 +9,7 @@ import {
 import { createPublicPageContext } from "emdash/page";
 import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
+import { ClientRouter } from "astro:transitions";
 import { getI18n } from "../i18n";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import { ADMIN_PANEL_MIN_ROLE, currentRole } from "../plugins/member-groups/roles";
@@ -118,6 +119,20 @@ const year = new Date().getFullYear();
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
 		<EmDashHead page={pageCtx} />
+		<ClientRouter />
+		<style is:global>
+			::view-transition-old(member-auth-card),
+			::view-transition-new(member-auth-card) {
+				animation-duration: 320ms;
+				animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+			}
+			@media (prefers-reduced-motion: reduce) {
+				::view-transition-old(member-auth-card),
+				::view-transition-new(member-auth-card) {
+					animation-duration: 1ms;
+				}
+			}
+		</style>
 		<script is:inline>
 			// Apply an explicit theme choice immediately to prevent flash.
 			// With no cookie, color-scheme: light dark follows the OS.

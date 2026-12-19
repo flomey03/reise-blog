@@ -13,7 +13,7 @@ const { t } = getI18n(Astro.preferredLocale);
 const href = `/login?next=${encodeURIComponent(next)}`;
 ---
 
-<article class="post post--feature post--login">
+<article class="post post--feature post--login" transition:name="member-auth-card">
 	<a href={href} class="post__media" tabindex="-1" aria-hidden="true">
 		<PostCover seed="member-login" />
 	</a>
