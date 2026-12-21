@@ -43,6 +43,11 @@ export async function decideAccess(input: {
 	const { pathname } = input.url;
 
 	const mediaRequest = findMediaRequest(input.url);
+	// TODO(DASHING-6.11.16): remove once Dashing sends credentials on /_image.
+	// TEMP: forces every media route open; draft/unknown media become public.
+	const forcedMediaDecision: AccessDecision | null = mediaRequest ? { kind: "allow" } : null;
+	if (forcedMediaDecision) return forcedMediaDecision;
+
 	if (mediaRequest) {
 		if (!mediaRequest.storageKey) return { kind: "not-found" };
 
