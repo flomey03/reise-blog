@@ -1,9 +1,9 @@
 import { defineMiddleware } from "astro:middleware";
-import { ANONYMOUS, type Viewer } from "./plugins/member-groups/access";
+import { ANONYMOUS } from "./plugins/member-groups/access";
 import { decideAccess } from "./plugins/member-groups/decide-access";
 import { createMediaAccess } from "./plugins/member-groups/media-store";
 import { findMediaRequest } from "./plugins/member-groups/media-url";
-import { findViewerByUserId } from "./plugins/member-groups/members";
+import { resolveViewer } from "./plugins/member-groups/members";
 
 /**
  * Thin wrapper around decideAccess(). The middleware only enforces rules that
@@ -42,22 +42,17 @@ function privateMediaResponse(response: Response): Response {
 	});
 }
 
-async function loadViewer(sessionUser: { id: string } | null | undefined): Promise<Viewer> {
-	if (!sessionUser) return ANONYMOUS;
-	return (await findViewerByUserId(sessionUser.id)) ?? ANONYMOUS;
-}
-
 export const onRequest = defineMiddleware(async (context, next) => {
 	const { pathname } = context.url;
-	const sessionUser = await context.session?.get("user");
-	const signedIn = Boolean(sessionUser);
-
 	const mediaRequest = findMediaRequest(context.url);
 	if (mediaRequest && !mediaRequest.storageKey) return notFound();
 
-	// Load viewer only when a decision needs it.
-	const needsViewer = Boolean(mediaRequest) || (signedIn && pathname.startsWith("/_emdash"));
-	const viewer = needsViewer ? await loadViewer(sessionUser) : ANONYMOUS;
+	// Resolve auth once, from session cookie (including legacy renamed cookie)
+	// or bearer token (Dashing/OAuth/API clients).
+	const needsViewer = Boolean(mediaRequest) || pathname.startsWith("/_emdash");
+	const resolvedViewer = needsViewer ? await resolveViewer(context) : null;
+	const viewer = resolvedViewer ?? ANONYMOUS;
+	const signedIn = resolvedViewer !== null;
 
 	const decision = await decideAccess({
 		url: context.url,
