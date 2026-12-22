@@ -9,14 +9,15 @@ import type { APIContext } from "astro";
  *
  * For readers who opt into 30 days we replace that queued cookie here. Astro
  * keeps outgoing cookies in a map keyed by name, so setting the same name again
- * wins. Everything else about the cookie stays identical to Astro's defaults.
+ * wins. Production builds use `__Host-astro-session`; development uses
+ * `astro-session`. Reading both names keeps the 30-day option working in each.
  *
  * Keeping this in one place is the point: the route only decides *who* signs
  * in and *whether* they opted in, not how the cookie is assembled.
  */
 
-/** Astro's default name; no custom `cookie.name` is configured. */
-const SESSION_COOKIE = "astro-session";
+/** EmDash renames the cookie in production builds; dev keeps Astro's default. */
+const SESSION_COOKIES = ["__Host-astro-session", "astro-session"] as const;
 const REMEMBER_MAX_AGE = 60 * 60 * 24 * 30;
 
 export interface StartMemberSessionOptions {
@@ -32,14 +33,17 @@ export function startMemberSession(
 
 	if (!remember) return;
 
-	const value = context.cookies.get(SESSION_COOKIE)?.value;
-	if (!value) return;
+	for (const name of SESSION_COOKIES) {
+		const value = context.cookies.get(name)?.value;
+		if (!value) continue;
 
-	context.cookies.set(SESSION_COOKIE, value, {
-		maxAge: REMEMBER_MAX_AGE,
-		path: "/",
-		sameSite: "lax",
-		secure: import.meta.env.PROD,
-		httpOnly: true,
-	});
+		context.cookies.set(name, value, {
+			maxAge: REMEMBER_MAX_AGE,
+			path: "/",
+			sameSite: "lax",
+			secure: name.startsWith("__Host-") || import.meta.env.PROD,
+			httpOnly: true,
+		});
+		return;
+	}
 }
