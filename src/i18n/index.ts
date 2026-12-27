@@ -14,11 +14,12 @@
  * an `undefined` in the browser.
  */
 import { de } from "./de";
+import { en } from "./en";
 
 export const DEFAULT_LOCALE = "de";
 
 /** Every dictionary the site can serve. Keys must match i18n.locales. */
-export const dictionaries = { de };
+export const dictionaries = { de, en };
 
 export type Locale = keyof typeof dictionaries;
 export type Translations = (typeof dictionaries)[Locale];
