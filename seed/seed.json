@@ -1,6 +1,7 @@
 {
   "$schema": "https://emdashcms.com/seed.schema.json",
   "version": "1",
+  "defaultLocale": "de",
   "meta": {
     "name": "Weitwinkel",
     "description": "Ein deutscher Reiseblog über Städte, Berge und Küsten.",
